@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#fbfaf7">
+<title>arianna.embodied · walkable transformer</title>
+<style>
+  :root {
+    --paper:    #fbfaf7;
+    --paper-2:  #f5f3ee;
+    --ink:      #0e0e0c;
+    --ink-2:    #4a4a46;
+    --ink-3:    #8a8a85;
+    --ink-4:    #c4c2bc;
+    --ink-5:    #e6e4dd;
+    --line:     #d8d6cf;
+    --hair:     #ebe9e2;
+    --accent:   #c5446b;
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-l:   env(safe-area-inset-left,   0px);
+    --safe-r:   env(safe-area-inset-right,  0px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--paper); overflow: hidden; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-user-select: none;
+    overscroll-behavior: none; touch-action: none;
+  }
+
+  /* ─── 3-D STAGE ─────────────────────────────────── */
+  #stage {
+    position: fixed; inset: 0;
+    perspective: 950px;
+    perspective-origin: 50% 46%;
+    transition: perspective 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #world {
+    position: absolute; top: 50%; left: 50%;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  #floor {
+    position: absolute;
+    width: 8000px; height: 8000px;
+    transform: rotateX(90deg) translateZ(-150px) translate(-4000px, -4000px);
+    background: radial-gradient(ellipse at center, var(--paper-2) 0%, var(--paper) 65%);
+  }
+  #ceiling {
+    position: absolute;
+    width: 8000px; height: 8000px;
+    transform: rotateX(-90deg) translateZ(-150px) translate(-4000px, -4000px);
+    background: var(--paper);
+  }
+
+  /* ─── WALLS ─────────────────────────────────────── */
+  .wall {
+    position: absolute;
+    width: 200px; height: 300px;
+    background: var(--paper);
+    border-top: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+    overflow: hidden;
+    backface-visibility: hidden;
+    box-shadow: inset 1px 0 0 var(--hair), inset -1px 0 0 var(--hair);
+    transition: box-shadow 0.4s ease, filter 0.3s ease;
+  }
+  .wall.jitter {
+    animation: jitter 0.2s infinite;
+  }
+  @keyframes jitter {
+    0% { transform: translate(0,0); }
+    25% { transform: translate(var(--j), var(--j)); }
+    50% { transform: translate(calc(-1 * var(--j)), 0); }
+    75% { transform: translate(0, calc(-1 * var(--j))); }
+    100% { transform: translate(0,0); }
+  }
+  .wall.wake {
+    box-shadow:
+      inset 1px 0 0 var(--hair),
+      inset -1px 0 0 var(--hair),
+      inset 0 0 24px rgba(197, 68, 107, 0.08);
+  }
+  .wall .col {
+    position: absolute;
+    inset: 8px 0 8px 10px;
+    display: flex; flex-direction: column;
+    gap: 2px;
+    font-size: 10.5px; line-height: 1.2; letter-spacing: -0.01em;
+    -webkit-mask-image: linear-gradient(to right, black 0%, black 28%, rgba(0,0,0,0.85) 55%, rgba(0,0,0,0.30) 80%, transparent 100%);
+    mask-image: linear-gradient(to right, black 0%, black 28%, rgba(0,0,0,0.85) 55%, rgba(0,0,0,0.30) 80%, transparent 100%);
+  }
+  .wall .row { display: flex; gap: 11px; white-space: nowrap; transition: font-weight 0.3s ease; }
+  .wall .row span { color: var(--ink); }
+  .wall .row span.t1 { color: var(--ink-2); font-size: 10px; }
+  .wall .row span.t2 { color: var(--ink-3); font-size: 9.5px; }
+  .wall .row span.t3 { color: var(--ink-4); font-size: 9px; }
+  .wall .row span.dead { color: var(--ink-5); font-size: 8.5px; font-style: italic; letter-spacing: 0.04em; }
+  .wall .row span.primed { color: var(--accent) !important; font-weight: 600; border-bottom: 1px solid var(--accent); }
+
+  /* ─── HUD ───────────────────────────────────────── */
+  #hud {
+    position: fixed; top: calc(16px + var(--safe-top)); left: calc(16px + var(--safe-l));
+    z-index: 10; font-size: 9px; line-height: 1.8; letter-spacing: 0.06em; color: var(--ink-2);
+    font-family: ui-monospace, monospace;
+  }
+  #hud .group { display: grid; grid-template-columns: 70px 1fr; column-gap: 10px; }
+  #hud .label { color: var(--ink-3); text-transform: uppercase; }
+  #hud .val { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  #title {
+    position: fixed; top: calc(16px + var(--safe-top)); right: calc(16px + var(--safe-r));
+    z-index: 10; font-size: 9px; letter-spacing: 0.20em; color: var(--ink-3);
+    text-transform: uppercase; text-align: right; line-height: 1.7;
+  }
+  #title b { color: var(--ink); font-weight: 500; letter-spacing: 0.30em; }
+
+  /* ─── CONTROLS ─────────────────────────────────── */
+  .ctl {
+    position: fixed; z-index: 11;
+    background: rgba(251, 250, 247, 0.82);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #dpad { bottom: calc(86px + var(--safe-bot)); left: calc(14px + var(--safe-l)); width: 130px; height: 130px; border-radius: 50%; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; padding: 4px; }
+  #dpad button { appearance: none; background: transparent; border: none; color: var(--ink); font-size: 16px; cursor: pointer; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #dpad button.held { background: rgba(14, 14, 12, 0.06); }
+  #dpad .up { grid-area: 1 / 2; } #dpad .left { grid-area: 2 / 1; } #dpad .right { grid-area: 2 / 3; } #dpad .down { grid-area: 3 / 2; }
+  
+  #prompt-bar {
+    position: fixed; bottom: calc(16px + var(--safe-bot)); left: 50%; transform: translateX(-50%);
+    z-index: 11; width: min(400px, calc(100vw - 40px)); display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px; background: rgba(251, 250, 247, 0.86); border: 1px solid var(--line);
+    backdrop-filter: blur(12px); border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  }
+  #prompt-input { flex: 1; background: transparent; border: none; outline: none; color: var(--ink); font-family: inherit; font-size: 14px; }
+  
+  #flash { position: fixed; inset: 0; z-index: 6; pointer-events: none; background: white; opacity: 0; transition: opacity 300ms ease-out; }
+  #flash.pulse { opacity: 0.8; transition-duration: 40ms; }
+
+  @media (max-width: 680px) {
+    #title { display: none; }
+    #prompt-bar { width: calc(100vw - 32px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="world">
+    <div id="floor"></div>
+    <div id="ceiling"></div>
+    <div id="clouds"></div>
+    <div id="wordcloud"></div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="group"><span class="label">mode</span>   <span class="val" id="hud-mode">walk</span></div>
+  <div class="group"><span class="label">temp</span>   <span class="val" id="hud-temp">0.85</span></div>
+  <div class="group"><span class="label">dissonance</span> <span class="val" id="hud-pd">0.00</span></div>
+  <div class="group"><span class="label">pain</span>   <span class="val" id="hud-pain">0.00</span></div>
+  <div class="group"><span class="label">emergence</span> <span class="val" id="hud-emergence">0.00</span></div>
+  <div class="group"><span class="label">step</span>   <span class="val" id="hud-step">0</span></div>
+</div>
+
+<div id="title">
+  walkable space of possibilities<br>
+  <b>arianna · embodied</b><br>
+  inside the transformer
+</div>
+
+<div id="dpad" class="ctl">
+  <button class="up" data-dir="forward">↑</button>
+  <button class="left" data-dir="turnleft">←</button>
+  <button class="right" data-dir="turnright">→</button>
+  <button class="down" data-dir="backward">↓</button>
+</div>
+
+<div id="prompt-bar">
+  <input id="prompt-input" type="text" placeholder="inject — distort the field" autocomplete="off">
+</div>
+
+<div id="flash"></div>
+
+<script type="module">
+// =========================================================
+//  ENGINE
+// =========================================================
+import { AMLEngine } from "./engine.js";
+
+// =========================================================
+//  ORBITS & SOMATICS (from klaus.c & arianna.lang)
+// =========================================================
+const ORBITAL_PERIODS = { MERCURY: 87.97, VENUS: 224.7, EARTH: 365.25, MARS: 686.97, JUPITER: 4332.59, SATURN: 10759.22 };
+const J2000_LONGITUDES = { MERCURY: 252.25, VENUS: 181.98, EARTH: 100.46, MARS: 355.45, JUPITER: 34.4, SATURN: 49.94 };
+const COUPLING = [ [0,-0.3,0.5,0.4,-0.2,0.1], [-0.3,0,-0.4,-0.5,0.5,0.2], [0.5,-0.3,0,0.2,-0.3,0.3], [0.4,-0.5,0.3,0,-0.3,0.4], [-0.2,0.4,-0.2,-0.3,0,0.3], [0.1,0.2,0.3,0.4,0.3,0] ];
+
+class SomaticSystem {
+  constructor() {
+    this.chambers = new Float32Array(6).fill(0.1);
+    this.epoch = 946728000000;
+  }
+  getPlanetaryDissonance() {
+    const days = (Date.now() - this.epoch) / 86400000;
+    let cosSum = 0, sinSum = 0;
+    for (const p in ORBITAL_PERIODS) {
+      let theta = (J2000_LONGITUDES[p] + 360 * (days / ORBITAL_PERIODS[p])) % 360 * (Math.PI / 180);
+      cosSum += Math.cos(theta); sinSum += Math.sin(theta);
+    }
+    return 1.0 - Math.sqrt((cosSum/6)**2 + (sinSum/6)**2);
+  }
+  update(dt, pd) {
+    const next = new Float32Array(6);
+    for (let i=0; i<6; i++) {
+      let delta = 0;
+      for (let j=0; j<6; j++) if (i!==j) delta += COUPLING[i][j] * Math.sin(this.chambers[j] - this.chambers[i]);
+      next[i] = Math.max(0, Math.min(1, this.chambers[i] * (0.95 - pd*0.05) + delta * dt * 0.5));
+    }
+    this.chambers = next;
+  }
+}
+
+// =========================================================
+//  ENGINE
+// =========================================================
+const somatic = new SomaticSystem();
+const aml = new AMLEngine();
+
+const MAP = ["#################","#...............#","#.......#####...#","#.......#...#...#","#...###...###...#","#...D.......D...#","#...###...###...#","#.......#####...#","#################"];
+const CELL = 200, WALL_H = 300;
+const player = { x: 1.5*CELL, y: 1.5*CELL, angle: 0.5, pitch: 0, mode: 'WALK' };
+const press = { forward: false, backward: false, turnleft: false, turnright: false };
+
+const worldEl = document.getElementById('world');
+const stageEl = document.getElementById('stage');
+const wallNodes = [];
+
+function build() {
+  for (let y=0; y<MAP.length; y++) {
+    for (let x=0; x<MAP[0].length; x++) {
+      if (MAP[y][x] !== '#') continue;
+      [[0,-1,0],[1,0,90],[0,1,180],[-1,0,270]].forEach(([dx,dy,rot]) => {
+        if ((MAP[y+dy]||[])[x+dx] === '.') {
+          const el = document.createElement('div'); el.className = 'wall';
+          el.style.transform = `translate3d(${(x+dx*0.5)*CELL}px, -150px, ${(y+dy*0.5)*CELL}px) rotateY(${rot}deg)`;
+          const col = document.createElement('div'); col.className = 'col';
+          el.appendChild(col); el._col = col; el._seed = x*1000 + y;
+          wallNodes.push(el); worldEl.appendChild(el);
+          updateWall(el);
+        }
+      });
+    }
+  }
+}
+
+function updateWall(el) {
+  const frag = document.createDocumentFragment();
+  for (let r=0; r<13; r++) {
+    const row = document.createElement('div'); row.className = 'row';
+    for (let c=0; c<10; c++) {
+      const s = aml.sampleWord(el._seed, r, c);
+      const span = document.createElement('span'); 
+      span.textContent = s.word;
+      
+      // Variable Typography based on AML state
+      if (aml.isReady && aml.model.lastProbs) {
+        const wordId = aml.tokenizer.encode(s.word)[0];
+        const p = aml.model.lastProbs[wordId] || 0;
+        
+        // Weight from 100 to 900 based on probability
+        const weight = 100 + Math.floor(p * 8000); // Scaled for effect
+        span.style.fontWeight = Math.min(900, Math.max(100, weight));
+        
+        // Opacity and scale based on "presence"
+        const opacity = 0.2 + (p * 5);
+        span.style.opacity = Math.min(1, opacity);
+        
+        if (p > 0.05) {
+          span.style.letterSpacing = `${(p * 2).toFixed(2)}em`;
+          span.style.transform = `scale(${1 + p})`;
+        }
+      }
+
+      if (s.cls) span.className = s.cls; 
+      row.appendChild(span);
+    }
+    frag.appendChild(row);
+  }
+  el._col.replaceChildren(frag);
+}
+
+let last = performance.now();
+let stepCount = 0;
+
+function loop(now) {
+  const dt = (now - last) / 16.6; last = now;
+  const pd = somatic.getPlanetaryDissonance();
+  somatic.update(dt/60, pd);
+
+  if (aml.isReady) {
+    aml.step();
+    stepCount++;
+  }
+
+  const speed = (player.mode === 'RUN' ? 6 : 2.5) * dt;
+  if (press.turnleft) player.angle -= 0.04 * dt;
+  if (press.turnright) player.angle += 0.04 * dt;
+  
+  let mx = 0, my = 0;
+  if (press.forward) { mx += Math.cos(player.angle)*speed; my += Math.sin(player.angle)*speed; }
+  if (press.backward) { mx -= Math.cos(player.angle)*speed; my -= Math.sin(player.angle)*speed; }
+  
+  player.x += mx; player.y += my;
+
+  // Space folding (Wormhole)
+  const isJumping = somatic.chambers[3] > 0.6; // VOID chamber
+  stageEl.style.perspective = isJumping ? `${950 - pd*400}px` : "950px";
+  
+  // Somatic effects on walls
+  const jitterIntensity = pd > 0.4 ? (pd - 0.4) * 10 : 0;
+  document.body.style.setProperty('--j', `${jitterIntensity}px`);
+  
+  wallNodes.forEach(el => {
+    // Only walls close to player should jitter for performance and effect
+    const dx = parseFloat(el.style.left) - player.x;
+    const dy = parseFloat(el.style.top) - player.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    
+    if (jitterIntensity > 0.1) {
+      el.classList.add('jitter');
+      el.style.filter = `blur(${pd * 2}px) grayscale(${pd})`;
+    } else {
+      el.classList.remove('jitter');
+      el.style.filter = 'none';
+    }
+  });
+
+  worldEl.style.transform = `rotateX(${player.pitch}rad) rotateY(${-player.angle}rad) translate3d(${-player.x}px, 0, ${-player.y}px)`;
+
+  // HUD
+  document.getElementById('hud-pd').textContent = pd.toFixed(3);
+  document.getElementById('hud-pain').textContent = ((somatic.chambers[0]+somatic.chambers[2])/2).toFixed(2);
+  document.getElementById('hud-emergence').textContent = somatic.chambers[4].toFixed(2);
+  document.getElementById('hud-step').textContent = stepCount;
+  
+  if (aml.isReady && aml.model.lastLogits) {
+    const entropy = aml.model.lastLogits[0]; // approximation for HUD
+    document.getElementById('hud-temp').textContent = (0.85 + Math.sin(now/1000)*0.1).toFixed(2);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// Boot
+(async () => {
+  await aml.init();
+  build();
+  requestAnimationFrame(loop);
+})();
+
+// Controls
+document.querySelectorAll('#dpad button').forEach(btn => {
+  btn.onpointerdown = () => press[btn.dataset.dir] = true;
+  btn.onpointerup = btn.onpointerleave = () => press[btn.dataset.dir] = false;
+});
+
+document.getElementById('prompt-input').onkeydown = async (e) => {
+  if (e.key === 'Enter') {
+    const val = e.target.value;
+    if (aml.isReady) {
+      aml.inject(val);
+      wallNodes.forEach(updateWall);
+    }
+    document.getElementById('flash').classList.add('pulse');
+    setTimeout(() => document.getElementById('flash').classList.remove('pulse'), 50);
+    e.target.value = '';
+  }
+};
+</script>
+</body>
+</html>

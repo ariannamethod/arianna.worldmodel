@@ -100,16 +100,22 @@ stays a name.
 
 ## Build steps
 
-- **Step 1 (done)** — `ariannamethod/` folder + real notorch.js vendored
-  (full op parity, notorch `6c3c470`, 3469 LOC).
-- **Step 2** — visual shell from arianna.embodied (`index.html`,
-  `render.js`, `world.js`, `raycaster.js`, `entities.js`, css) into the
-  repo; dedup the `SomaticSystem` block.
-- **Step 3** — load Arianna 89M (nanollama-notorch SFT) through
-  notorch.js, one real forward, real HUD numbers (temp / dissonance /
-  pain / emergence from actual model state, not mock).
+- **Step 1 (done, `98a392b`)** — `ariannamethod/` folder + real notorch.js
+  vendored (full op parity, notorch `6c3c470`, 3469 LOC).
+- **Step 2 (done)** — apple-minimalist `index.html` shell from
+  arianna.embodied. index.html is self-contained CSS-3D — it does NOT use
+  render.js / world.js / raycaster.js (those belong to embodied's separate
+  `main.js` canvas-raycaster entry). Copied with its current toy engine
+  (`engine.js` → `model.js` AriannaLung + `tokenizer.js` + `data/corpus.txt`)
+  so the shell runs now. Fixed: embodied's `index.html` did not run —
+  `SomaticSystem` / `ORBITAL_PERIODS` declared twice in one module scope
+  (SyntaxError); the duplicate block was removed.
+- **Step 3** — replace toy AriannaLung with a real organism (Arianna 89M,
+  nanollama-notorch SFT) through `ariannamethod/notorch.js`; one real
+  forward, HUD numbers from actual model state.
 - **Step 4** — minimal JS Dario-field overlay on logits (H/F/A/T +
-  Kuramoto), mirroring arianna.c `am_apply_field_to_logits`.
+  Kuramoto), mirroring arianna.c `am_apply_field_to_logits`. Reference:
+  the old ariannamethod.lang has heavily-developed physics — mine it.
 - **Step 5** — prompt window → resonance teleport = async light finetune
   (a few Chuck/LoRA steps, base frozen).
 - **Later** — VLM immersion via metaharmonix mesh; mini-VLM-per-move.
@@ -117,8 +123,9 @@ stays a name.
 ## Commit chain
 
 - `0008368` — scaffold: folder, git init, PROJECT_LOG.md, README, .gitignore.
-- (this commit) — Step 1: `ariannamethod/notorch.js` vendored + vision
-  notes + build-step plan.
+- `98a392b` — Step 1: `ariannamethod/notorch.js` vendored + vision notes.
+- (this commit) — Step 2: apple-minimalist `index.html` shell + toy engine
+  copied from arianna.embodied; duplicate `SomaticSystem` block removed.
 
 ## Next session resume
 
