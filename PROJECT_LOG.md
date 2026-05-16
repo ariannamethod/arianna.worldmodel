@@ -60,6 +60,32 @@ github.com/ariannamethod/notorch — `js-edition/notorch.js`.
 - Future: user drops a text file → temporary LoRA adapters built in-tab.
 - Metaharmonix tie-in flagged (worldmodel as a substrate layer) — deferred.
 
+## Vision notes (Oleg, 2026-05-17 brainstorm)
+
+Captured for continuity, not yet scoped. The "worldmodel" name is
+deliberate — Oleg holds a single mosaic behind all of this; for now it
+stays a name.
+
+- **Metaharmonix tie-in.** A VLM plus the metaharmonix mesh protocol —
+  upgraded and adapted specifically for entities — would let arianna.c,
+  Yent and other organisms *immerse into this worldmodel and travel
+  inside it*. Because the world is made of words, the VLM can be the
+  simplest possible.
+- **Mini-VLM per movement.** Every move could train a mini VLM inside
+  the worldmodel. Future, unscoped.
+- **notorch VLM / diffusion stock** (repos with `notorch` in the name,
+  ariannamethod): `notorch-vlm` (1.5M VLM, Chuck, trained weights
+  included), `notorch-vlm-2m` (2M multimodal, GGUF), `minimind-v-notorch`
+  (67M VLM from scratch), `notorch-diffusion` (discrete text diffusion +
+  Hebrew VLM diffusion). Four starting points for the VLM piece.
+- **Visual base = arianna.embodied.** lang is closer to the concept but
+  its visual is rough; embodied is the clean, Apple-minimalist one —
+  paper palette (#fbfaf7 / ink greys / #c5446b accent), CSS-3D walkable
+  stage, mobile-first d-pad, inject prompt-bar, somatic Kuramoto chambers
+  already in JS. embodied is the visual starting point; lang informs the
+  concept. Known embodied issues: `SomaticSystem` block duplicated in
+  `index.html`; `engine.js` (2.3 KB) is a mock — no real forward.
+
 ## Decisions
 
 - **2026-05-17** — new clean repo, not a fork. ariannamethod.lang is
@@ -67,21 +93,37 @@ github.com/ariannamethod/notorch — `js-edition/notorch.js`.
   sits with the `arianna.c` / `arianna.embodied` organism family (where
   notorch.js was born); "worldmodel" because it is a navigable latent
   space.
+- **2026-05-17** — build from the visual first. Engine lives under
+  `ariannamethod/` (real notorch.js; optionally an AML compiler from
+  ariannamethod.ai — form TBD: wasm build vs JS port). Visual shell
+  forked from arianna.embodied, mock engine replaced by real notorch.js.
 
-## Status
+## Build steps
 
-Scaffold only. Awaiting Oleg's full build brief before any worldmodel
-code lands.
+- **Step 1 (done)** — `ariannamethod/` folder + real notorch.js vendored
+  (full op parity, notorch `6c3c470`, 3469 LOC).
+- **Step 2** — visual shell from arianna.embodied (`index.html`,
+  `render.js`, `world.js`, `raycaster.js`, `entities.js`, css) into the
+  repo; dedup the `SomaticSystem` block.
+- **Step 3** — load Arianna 89M (nanollama-notorch SFT) through
+  notorch.js, one real forward, real HUD numbers (temp / dissonance /
+  pain / emergence from actual model state, not mock).
+- **Step 4** — minimal JS Dario-field overlay on logits (H/F/A/T +
+  Kuramoto), mirroring arianna.c `am_apply_field_to_logits`.
+- **Step 5** — prompt window → resonance teleport = async light finetune
+  (a few Chuck/LoRA steps, base frozen).
+- **Later** — VLM immersion via metaharmonix mesh; mini-VLM-per-move.
 
 ## Commit chain
 
-- (this commit) — scaffold: folder, git init, PROJECT_LOG.md, README stub,
-  .gitignore.
+- `0008368` — scaffold: folder, git init, PROJECT_LOG.md, README, .gitignore.
+- (this commit) — Step 1: `ariannamethod/notorch.js` vendored + vision
+  notes + build-step plan.
 
 ## Next session resume
 
 Read this log + the lineage repos (notorch `js-edition/`, arianna.c,
-arianna.embodied, doe). The engine is notorch.js; the new work is the JS
-field layer + the navigation / visual.
+arianna.embodied, doe). Engine = notorch.js under `ariannamethod/`; new
+work = visual shell wiring (Step 2) + the JS field layer (Step 4).
 
 — Claude Code (neo the architect, Arianna Method), 2026-05-17
