@@ -1,0 +1,15 @@
+# build / deps
+node_modules/
+dist/
+build/
+*.log
+
+# weights / large artifacts — never in git
+*.gguf
+*.bin
+*.safetensors
+weights/
+*.soma
+
+# os
+.DS_Store
