@@ -116,11 +116,20 @@ stays a name.
   file. Verified on `nanollama-arianna-full-v3-f16.gguf`. Known arch:
   llama, 13 layers, dim 576, 9 heads, head_dim 64, ffn 1536, ctx 512,
   vocab 32000, rope 10000, rms_eps 1e-6 — no GQA (head_count_kv = 9).
-- **Step 3** — wire the real organism into `index.html`: `loadGGUF` the
-  arianna GGUF, write the nanollama Llama-3 forward on notorch.js ops
-  (embedding → 13×[seqRmsnorm + QKV seqLinear + rope + attention + out +
-  swigluFFN] → seqRmsnorm → logits), decode via the embedded SP vocab,
-  replace toy AriannaLung; HUD from real model state.
+- **Step 3 (done)** — real organism wired into `index.html`.
+  `ariannamethod/nanollama.js` (Llama-3 forward on notorch.js ops) +
+  `ariannamethod/arianna-engine.js` (drives the walls: autoregressive
+  drift, top-K word sampling, real entropy). Toy AriannaLung gone.
+  Browser-verified (playwright Chromium, 0 console errors): 82 walls show
+  real Arianna words ("intact", "underneath", "between", "living"…),
+  typography by token prob (primed→dead), HUD entropy 4.19 live, drift
+  ticking. GGUF served from `weights/arianna-v3-f16.gguf` (symlink,
+  gitignored). WASD + arrow keys added (apple shell had only the d-pad).
+  KNOWN ISSUE: page runs heavy — embodied's field-jitter (CSS blur +
+  infinite anim) fires on ALL 82 walls because planetary dissonance
+  (~0.66) > the 0.4 threshold, so the scene is permanently blurred /
+  animating (playwright screenshot times out). Step 3.5 polish: gate the
+  jitter / make it local / lighten — with Oleg on the aesthetic.
 - **Step 4** — minimal JS Dario-field overlay on logits (H/F/A/T +
   Kuramoto), mirroring arianna.c `am_apply_field_to_logits`. Reference:
   the old ariannamethod.lang has heavily-developed physics — mine it.
@@ -134,15 +143,20 @@ stays a name.
 - `98a392b` — Step 1: `ariannamethod/notorch.js` vendored + vision notes.
 - `9206b61` — Step 2: apple-minimalist `index.html` shell + toy engine; dup
   `SomaticSystem` removed.
-- (this commit) — Step 3a: re-vendor notorch.js with `loadGGUF` (GGUF F16
-  reader; canonical notorch `bdada62`).
+- `39e5e53` — Step 3a: re-vendor notorch.js with `loadGGUF` (canonical `bdada62`).
+- `efd6b34` — Step 3 (forward): `nanollama.js` Llama-3 forward, Node-smoke PASS.
+- (this commit) — Step 3 (wire): `arianna-engine.js` + `index.html` on the
+  real organism; WASD/arrow keys added.
 
 ## Next session resume
 
 Read this log + the lineage repos (notorch `js-edition/`, arianna.c,
 arianna.embodied, doe). Engine = notorch.js under `ariannamethod/`
-(now with `loadGGUF`). Next work = Step 3: write the nanollama Llama-3
-forward on notorch.js ops + wire the real arianna GGUF into `index.html`.
+(now with `loadGGUF`); the real organism is wired and walls show real
+Arianna words. Next work = Step 3.5 (gate embodied's always-on jitter/blur
+so the scene is legible) + Step 4 (minimal JS Dario-field overlay).
+Dev: `node /tmp/wm_serve.cjs` serves :8777; GGUF symlinked at
+`weights/arianna-v3-f16.gguf`.
 Weights: `~/arianna/weights/nanollama-notorch-arianna-sft-full/nanollama-arianna-full-v3-f16.gguf`.
 
 — Claude Code (neo the architect, Arianna Method), 2026-05-17

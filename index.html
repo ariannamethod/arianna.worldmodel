@@ -165,7 +165,7 @@
 
 <div id="hud">
   <div class="group"><span class="label">mode</span>   <span class="val" id="hud-mode">walk</span></div>
-  <div class="group"><span class="label">temp</span>   <span class="val" id="hud-temp">0.85</span></div>
+  <div class="group"><span class="label">entropy</span> <span class="val" id="hud-temp">0.00</span></div>
   <div class="group"><span class="label">dissonance</span> <span class="val" id="hud-pd">0.00</span></div>
   <div class="group"><span class="label">pain</span>   <span class="val" id="hud-pain">0.00</span></div>
   <div class="group"><span class="label">emergence</span> <span class="val" id="hud-emergence">0.00</span></div>
@@ -195,7 +195,7 @@
 // =========================================================
 //  ENGINE
 // =========================================================
-import { AMLEngine } from "./engine.js";
+import { AriannaEngine } from "./ariannamethod/arianna-engine.js";
 
 // =========================================================
 //  ORBITS & SOMATICS (from klaus.c & arianna.lang)
@@ -233,7 +233,8 @@ class SomaticSystem {
 //  ENGINE
 // =========================================================
 const somatic = new SomaticSystem();
-const aml = new AMLEngine();
+const GGUF_URL = "./weights/arianna-v3-f16.gguf";
+const aml = new AriannaEngine(GGUF_URL, { temperature: 0.85 });
 
 const MAP = ["#################","#...............#","#.......#####...#","#.......#...#...#","#...###...###...#","#...D.......D...#","#...###...###...#","#.......#####...#","#################"];
 const CELL = 200, WALL_H = 300;
@@ -268,29 +269,22 @@ function updateWall(el) {
     const row = document.createElement('div'); row.className = 'row';
     for (let c=0; c<10; c++) {
       const s = aml.sampleWord(el._seed, r, c);
-      const span = document.createElement('span'); 
+      const span = document.createElement('span');
       span.textContent = s.word;
-      
-      // Variable Typography based on AML state
-      if (aml.isReady && aml.model.lastProbs) {
-        const wordId = aml.tokenizer.encode(s.word)[0];
-        const p = aml.model.lastProbs[wordId] || 0;
-        
-        // Weight from 100 to 900 based on probability
-        const weight = 100 + Math.floor(p * 8000); // Scaled for effect
+
+      // Variable typography from the real next-token probability of this word.
+      if (aml.isReady) {
+        const p = s.prob || 0;
+        // weight 100..900 — destined (high-p) words read heavier
+        const weight = 100 + Math.floor(Math.min(1, p * 40) * 800);
         span.style.fontWeight = Math.min(900, Math.max(100, weight));
-        
-        // Opacity and scale based on "presence"
-        const opacity = 0.2 + (p * 5);
-        span.style.opacity = Math.min(1, opacity);
-        
-        if (p > 0.05) {
-          span.style.letterSpacing = `${(p * 2).toFixed(2)}em`;
-          span.style.transform = `scale(${1 + p})`;
-        }
+        // opacity floor 0.45 so tail words still read on paper
+        // (toy used 0.2 + p*5 with p≈0.001 → invisible on white)
+        span.style.opacity = Math.min(1, 0.45 + p * 25);
+        if (p > 0.02) span.style.letterSpacing = `${Math.min(0.3, p * 4).toFixed(3)}em`;
       }
 
-      if (s.cls) span.className = s.cls; 
+      if (s.cls) span.className = s.cls;
       row.appendChild(span);
     }
     frag.appendChild(row);
@@ -306,9 +300,9 @@ function loop(now) {
   const pd = somatic.getPlanetaryDissonance();
   somatic.update(dt/60, pd);
 
-  if (aml.isReady) {
-    aml.step();
-    stepCount++;
+  if (aml.isReady && aml.tick(now)) {
+    stepCount = aml.stepCount;
+    wallNodes.forEach(updateWall);   // distribution drifted — re-render walls
   }
 
   const speed = (player.mode === 'RUN' ? 6 : 2.5) * dt;
@@ -352,9 +346,8 @@ function loop(now) {
   document.getElementById('hud-emergence').textContent = somatic.chambers[4].toFixed(2);
   document.getElementById('hud-step').textContent = stepCount;
   
-  if (aml.isReady && aml.model.lastLogits) {
-    const entropy = aml.model.lastLogits[0]; // approximation for HUD
-    document.getElementById('hud-temp').textContent = (0.85 + Math.sin(now/1000)*0.1).toFixed(2);
+  if (aml.isReady) {
+    document.getElementById('hud-temp').textContent = aml.entropy.toFixed(2);
   }
 
   requestAnimationFrame(loop);
@@ -371,6 +364,22 @@ function loop(now) {
 document.querySelectorAll('#dpad button').forEach(btn => {
   btn.onpointerdown = () => press[btn.dataset.dir] = true;
   btn.onpointerup = btn.onpointerleave = () => press[btn.dataset.dir] = false;
+});
+
+// Keyboard: WASD + arrows. (The apple shell only had the on-screen d-pad;
+// this binds the keys most people reach for first.)
+const KEYMAP = {
+  w: 'forward', s: 'backward', a: 'turnleft', d: 'turnright',
+  arrowup: 'forward', arrowdown: 'backward', arrowleft: 'turnleft', arrowright: 'turnright',
+};
+addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.id === 'prompt-input') return;
+  const dir = KEYMAP[e.key.toLowerCase()];
+  if (dir) { press[dir] = true; e.preventDefault(); }
+});
+addEventListener('keyup', (e) => {
+  const dir = KEYMAP[e.key.toLowerCase()];
+  if (dir) press[dir] = false;
 });
 
 document.getElementById('prompt-input').onkeydown = async (e) => {
