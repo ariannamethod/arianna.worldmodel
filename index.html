@@ -319,24 +319,18 @@ function loop(now) {
   const isJumping = somatic.chambers[3] > 0.6; // VOID chamber
   stageEl.style.perspective = isJumping ? `${950 - pd*400}px` : "950px";
   
-  // Somatic effects on walls
-  const jitterIntensity = pd > 0.4 ? (pd - 0.4) * 10 : 0;
-  document.body.style.setProperty('--j', `${jitterIntensity}px`);
-  
-  wallNodes.forEach(el => {
-    // Only walls close to player should jitter for performance and effect
-    const dx = parseFloat(el.style.left) - player.x;
-    const dy = parseFloat(el.style.top) - player.y;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    
-    if (jitterIntensity > 0.1) {
-      el.classList.add('jitter');
-      el.style.filter = `blur(${pd * 2}px) grayscale(${pd})`;
-    } else {
-      el.classList.remove('jitter');
-      el.style.filter = 'none';
-    }
-  });
+  // Field instability — only at EXTREME planetary dissonance (> 0.85), and we
+  // touch the 82 walls only when the on/off state actually flips, not every
+  // frame. (Was: jitter+blur+grayscale on all walls whenever pd > 0.4 — i.e.
+  // permanently at today's pd ≈ 0.66 → blurry, heavy, sluggish movement.)
+  const jitterIntensity = pd > 0.85 ? (pd - 0.85) * 8 : 0;
+  document.body.style.setProperty('--j', `${jitterIntensity.toFixed(2)}px`);
+  const wantJitter = jitterIntensity > 0.1;
+  if (wantJitter !== window._jitterOn) {
+    window._jitterOn = wantJitter;
+    const filt = wantJitter ? `blur(${Math.min(1.2, (pd - 0.85) * 6).toFixed(2)}px)` : 'none';
+    wallNodes.forEach(el => { el.classList.toggle('jitter', wantJitter); el.style.filter = filt; });
+  }
 
   worldEl.style.transform = `rotateX(${player.pitch}rad) rotateY(${-player.angle}rad) translate3d(${-player.x}px, 0, ${-player.y}px)`;
 
