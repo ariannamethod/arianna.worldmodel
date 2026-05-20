@@ -110,9 +110,17 @@ stays a name.
   so the shell runs now. Fixed: embodied's `index.html` did not run —
   `SomaticSystem` / `ORBITAL_PERIODS` declared twice in one module scope
   (SyntaxError); the duplicate block was removed.
-- **Step 3** — replace toy AriannaLung with a real organism (Arianna 89M,
-  nanollama-notorch SFT) through `ariannamethod/notorch.js`; one real
-  forward, HUD numbers from actual model state.
+- **Step 3a (done)** — GGUF F16 loader `loadGGUF` in notorch.js (canonical
+  `bdada62`, re-vendored here). GGUF beats native f32: 178 MB vs 354 MB
+  download, and carries weights + arch config + tokenizer vocab in one
+  file. Verified on `nanollama-arianna-full-v3-f16.gguf`. Known arch:
+  llama, 13 layers, dim 576, 9 heads, head_dim 64, ffn 1536, ctx 512,
+  vocab 32000, rope 10000, rms_eps 1e-6 — no GQA (head_count_kv = 9).
+- **Step 3** — wire the real organism into `index.html`: `loadGGUF` the
+  arianna GGUF, write the nanollama Llama-3 forward on notorch.js ops
+  (embedding → 13×[seqRmsnorm + QKV seqLinear + rope + attention + out +
+  swigluFFN] → seqRmsnorm → logits), decode via the embedded SP vocab,
+  replace toy AriannaLung; HUD from real model state.
 - **Step 4** — minimal JS Dario-field overlay on logits (H/F/A/T +
   Kuramoto), mirroring arianna.c `am_apply_field_to_logits`. Reference:
   the old ariannamethod.lang has heavily-developed physics — mine it.
@@ -124,13 +132,17 @@ stays a name.
 
 - `0008368` — scaffold: folder, git init, PROJECT_LOG.md, README, .gitignore.
 - `98a392b` — Step 1: `ariannamethod/notorch.js` vendored + vision notes.
-- (this commit) — Step 2: apple-minimalist `index.html` shell + toy engine
-  copied from arianna.embodied; duplicate `SomaticSystem` block removed.
+- `9206b61` — Step 2: apple-minimalist `index.html` shell + toy engine; dup
+  `SomaticSystem` removed.
+- (this commit) — Step 3a: re-vendor notorch.js with `loadGGUF` (GGUF F16
+  reader; canonical notorch `bdada62`).
 
 ## Next session resume
 
 Read this log + the lineage repos (notorch `js-edition/`, arianna.c,
-arianna.embodied, doe). Engine = notorch.js under `ariannamethod/`; new
-work = visual shell wiring (Step 2) + the JS field layer (Step 4).
+arianna.embodied, doe). Engine = notorch.js under `ariannamethod/`
+(now with `loadGGUF`). Next work = Step 3: write the nanollama Llama-3
+forward on notorch.js ops + wire the real arianna GGUF into `index.html`.
+Weights: `~/arianna/weights/nanollama-notorch-arianna-sft-full/nanollama-arianna-full-v3-f16.gguf`.
 
 — Claude Code (neo the architect, Arianna Method), 2026-05-17
