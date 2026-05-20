@@ -9,7 +9,11 @@
 import { loadNanollama, Nanollama } from "./nanollama.js";
 
 const TOPK = 220;        // candidate pool for wall words
-const DRIFT_MS = 1200;   // ~one forward per this interval (forward ≈ 0.3–0.5 s)
+const DRIFT_MS = 3000;   // ~one forward per this interval. Each forward is a
+                         // ~220 ms synchronous main-thread freeze (+ wall
+                         // re-render), so keep it infrequent until the forward
+                         // moves to a Web Worker / WebGPU. dt is clamped in the
+                         // render loop so the post-freeze frame can't teleport.
 
 export class AriannaEngine {
   constructor(ggufUrl, { temperature = 0.85 } = {}) {

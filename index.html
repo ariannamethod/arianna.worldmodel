@@ -296,7 +296,7 @@ let last = performance.now();
 let stepCount = 0;
 
 function loop(now) {
-  const dt = (now - last) / 16.6; last = now;
+  const dt = Math.min(3, (now - last) / 16.6); last = now;   // clamp: a forward/render freeze must not teleport the player
   const pd = somatic.getPlanetaryDissonance();
   somatic.update(dt/60, pd);
 
