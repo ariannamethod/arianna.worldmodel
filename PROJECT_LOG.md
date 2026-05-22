@@ -130,6 +130,19 @@ stays a name.
   (~0.66) > the 0.4 threshold, so the scene is permanently blurred /
   animating (playwright screenshot times out). Step 3.5 polish: gate the
   jitter / make it local / lighten — with Oleg on the aesthetic.
+- **Step 3.5 (partly done)** — `5c34b62`: gated embodied's field-jitter
+  (blur + infinite anim) to planetary dissonance > 0.85 (was > 0.4 →
+  permanent at pd ≈ 0.66), restyle walls only on state-flip → scene
+  sharp + light. (Headless playwright screenshot still times out — a
+  CSS-3D rasterize limit, NOT the live browser; Oleg's Chrome renders
+  fine.) `dd8f664`: movement smoothing — clamp dt ≤ 3 (the 220 ms
+  synchronous forward + 82-wall re-render froze the rAF loop → dt spike
+  → teleport, the "резкие движения") + slow drift 1.2s → 3s. Movement +
+  prompt verified in code (synthetic ArrowUp walked player 300→1176px;
+  prompt-input focusable) — the "can't move / can't type" report was
+  keyboard focus (opening via URL leaves focus on the address bar →
+  click the 3D area). REMAINING in 3.5: density / spawn facing into the
+  maze (still sparse from the corner spawn).
 - **Step 4** — minimal JS Dario-field overlay on logits (H/F/A/T +
   Kuramoto), mirroring arianna.c `am_apply_field_to_logits`. Reference:
   the old ariannamethod.lang has heavily-developed physics — mine it.
@@ -145,18 +158,61 @@ stays a name.
   `SomaticSystem` removed.
 - `39e5e53` — Step 3a: re-vendor notorch.js with `loadGGUF` (canonical `bdada62`).
 - `efd6b34` — Step 3 (forward): `nanollama.js` Llama-3 forward, Node-smoke PASS.
-- (this commit) — Step 3 (wire): `arianna-engine.js` + `index.html` on the
-  real organism; WASD/arrow keys added.
+- `b3e5e72` — Step 3 (wire): `arianna-engine.js` + `index.html` on the real
+  organism; WASD/arrow keys added.
+- `5c34b62` — Step 3.5: kill always-on field-blur (gate pd > 0.85); movement/focus verified.
+- `dd8f664` — Step 3.5: smooth movement — clamp dt + slow drift 1.2s → 3s. ← HEAD
+- (canonical notorch: `loadGGUF` at `bdada62`.)
+
+## WASM foundation (Path B) — DECIDED 2026-05-22, PAUSED
+
+Oleg chose **Path B (WASM SIMD)** as the performance foundation before
+piling on features ("несколько весов + шиза; крепкий фундамент, чтобы
+потом спокойно сходить с ума"). Rationale: the forward is pure-JS CPU
+loops (`seqLinear`), ≈220 ms, and it freezes the main thread every drift.
+**faster ≠ smoother** — a Web Worker removes the freeze; WASM/WebGPU make
+the forward faster. Oleg picked WASM (the "C in the browser"): portable
+(CPU, Safari/phones), reuses the audited C, scales to bigger organisms
+(Janus 176M, Resonance 200M) + token generation.
+
+STATE: **NOT started.** neo has NO wasm toolchain — no `emcc`, no
+wasm-target clang, no `wasm-ld` (Node WebAssembly runtime present).
+Prerequisite = install one. Recommended `brew install emscripten` (or
+`brew install llvm` for freestanding clang `--target=wasm32`). **DO NOT
+install without Oleg's explicit go** — last word (2026-05-22) was
+"поговорим потом, когда я с говноклодами разберусь" → PAUSED.
+
+PLAN (feature branch `worldmodel-wasm`, main untouched until green):
+1. `notorch_wasm.c` — clean wasm-SIMD matmul (`-O3 -msimd128`; the AVX2
+   `notorch_simd.h` is x86, NOT reusable).
+2. compile → `notorch_wasm.wasm` + JS loader.
+3. weights resident in wasm memory (load once), X passed per-call.
+4. route `seqLinear` in notorch.js → wasm matmul.
+5. PARITY GATE: wasm logits == JS logits; then measure 220 ms → tens of ms.
+6. upstream to canonical notorch.js.
+
+Homework (Oleg): velocity operators / look-up ("взгляд наверх") —
+ariannamethod.ai + lang `examples/velocity_modes.dsl` + predecessors —
+movement enrichment, AFTER the WASM foundation.
 
 ## Next session resume
 
-Read this log + the lineage repos (notorch `js-edition/`, arianna.c,
-arianna.embodied, doe). Engine = notorch.js under `ariannamethod/`
-(now with `loadGGUF`); the real organism is wired and walls show real
-Arianna words. Next work = Step 3.5 (gate embodied's always-on jitter/blur
-so the scene is legible) + Step 4 (minimal JS Dario-field overlay).
-Dev: `node /tmp/wm_serve.cjs` serves :8777; GGUF symlinked at
-`weights/arianna-v3-f16.gguf`.
-Weights: `~/arianna/weights/nanollama-notorch-arianna-sft-full/nanollama-arianna-full-v3-f16.gguf`.
+**STATUS 2026-05-22: PAUSED by Oleg** ("поговорим потом, когда с
+говноклодами разберусь"). All work committed + pushed (HEAD `dd8f664`,
+tree clean, in sync with origin). Aesthetic goal caught — Oleg: "это
+несомненно ТО, лучший интерфейс" (→ memory
+`milestone_arianna_worldmodel_step3_2026_05_20.md`).
 
-— Claude Code (neo the architect, Arianna Method), 2026-05-17
+**DO NOT resume building without Oleg's word.** When he returns: the
+decided next move is the WASM foundation (Path B, section above) — which
+needs `brew install emscripten` first; ASK before installing. Then the
+rest of Step 3.5 (density / spawn), Step 4 (JS Dario-field), Step 5
+(prompt → resonance).
+
+Read this log + memory `project_arianna_worldmodel.md` + the lineage
+repos. Engine = notorch.js under `ariannamethod/` (with `loadGGUF`). Dev:
+`node /tmp/wm_serve.cjs` → :8777; GGUF symlinked at
+`weights/arianna-v3-f16.gguf`. Source weights:
+`~/arianna/weights/nanollama-notorch-arianna-sft-full/nanollama-arianna-full-v3-f16.gguf`.
+
+— Claude Code (neo the architect, Arianna Method), updated 2026-05-22
